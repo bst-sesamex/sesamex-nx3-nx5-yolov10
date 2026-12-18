@@ -1,0 +1,42 @@
+# BSTNNX 8.3.1 compile config for model/c1200/yolov10m-det-c1200/
+# Run from conversion/:  bstnnx_run --config configs/c1200/yolov10m-det-c1200/detect.yaml
+# yolov10m-det for C1200 (BSTNNX 8.3.1) -> model/c1200/yolov10m-det-c1200/
+# ONNX: python3 export_onnx_yolo.py --weights yolov10m.pt --out assets/yolov10m-det/yolov10m-det.onnx
+# Calibration: 100 images (COCO train2017, calibration_list_coco.txt); prep_calib_images.py --task det writes them to
+#   calibration_images/yolov10m-det/ as 640x640 BGR PNG with the runtime preprocess().
+# Quantization: accuracy_level 2 + per-channel weights + int16 priority (DSP/EDP/GEMM).
+# Board input is BGR planar uint8; the input stage converts to RGB and scales by 1/256
+#   (0.00390625: the NPU needs a multiple of 2^-12; the export folds 256/255 into conv 0).
+model_path: ./assets/yolov10m-det/yolov10m-det.onnx
+model_name: yolov10m-det
+result_dir: ./output/yolov10m-det
+device_engine: C1200
+logging_level: INFO
+Quant:
+  inputs:
+  - name: images
+    data_reader_method: image_folder_data_reader
+    input_data_set_path: ./calibration_images/yolov10m-det
+    image_process_config:
+      source_image_format: BGR
+      target_image_format: RGB
+      mean:
+      - 0.0
+      - 0.0
+      - 0.0
+      scale:
+      - 0.00390625
+      - 0.00390625
+      - 0.00390625
+  size_limit: 100
+  accuracy_level: 2
+  quantization_method: weight_perchannel
+  DSP_int16_priority: true
+  EDP_int16_priority: true
+  GEMM_int16_priority: true
+Backend:
+  net_batch_size: 1
+  partition:
+    partition_method: partition_greedy
+  emulation:
+    profiling_mode: 2
